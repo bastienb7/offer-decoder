@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offer Decoder</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0d1117; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; min-height: 100vh; }
+.header { background: #161b22; border-bottom: 1px solid #2d3748; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+.header h1 { font-size: 1.2rem; font-weight: 800; }
+.header .badge { background: #1a3a2a; color: #4ade80; font-size: .65rem; font-weight: 700; padding: 2px 8px; border-radius: 8px; text-transform: uppercase; letter-spacing: .5px; }
+.layout { display: grid; grid-template-columns: 340px 1fr; height: calc(100vh - 57px); }
+.sidebar { background: #161b22; border-right: 1px solid #2d3748; overflow-y: auto; display: flex; flex-direction: column; }
+.sidebar-form { padding: 20px; border-bottom: 1px solid #2d3748; }
+.sidebar-form label { font-size: .75rem; color: #8892a4; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; display: block; margin-bottom: 6px; }
+.url-input { width: 100%; background: #0d1117; border: 1px solid #3a4060; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; font-size: .88rem; outline: none; }
+.url-input:focus { border-color: #f59e0b; }
+.btn-decode { width: 100%; margin-top: 10px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #0d1117; border: none; padding: 12px; border-radius: 8px; font-size: .95rem; font-weight: 800; cursor: pointer; transition: opacity .2s; }
+.btn-decode:hover { opacity: .9; }
+.btn-decode:disabled { background: #2d3748; color: #64748b; cursor: not-allowed; }
+.offers-list { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.offer-card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 8px; padding: 12px; cursor: pointer; transition: border-color .2s; }
+.offer-card:hover, .offer-card.active { border-color: #f59e0b; }
+.offer-card .domain { font-size: .78rem; color: #8892a4; margin-bottom: 4px; }
+.offer-card .offer-name { font-size: .88rem; font-weight: 700; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.offer-card .meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.badge-score { font-size: .65rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
+.badge-go { background: #1a3a2a; color: #4ade80; }
+.badge-reserves { background: #2d2a1a; color: #fbbf24; }
+.badge-nogo { background: #2d1a1a; color: #f87171; }
+.badge-pending { background: #1a2a3a; color: #60a5fa; }
+.offer-card .date { font-size: .68rem; color: #4a5568; margin-left: auto; }
+.offer-card .card-actions { display: none; gap: 5px; margin-top: 8px; }
+.offer-card:hover .card-actions { display: flex; }
+.card-btn { font-size: .65rem; padding: 3px 9px; border-radius: 5px; border: none; cursor: pointer; font-weight: 700; }
+.card-btn-del { background: #2d1a1a; color: #f87171; }
+.card-btn-del:hover { background: #3d2020; }
+.card-btn-rel { background: #1a2a3a; color: #60a5fa; }
+.card-btn-rel:hover { background: #1e3a5a; }
+
+/* Tabs */
+.tabs-bar { background: #0d1117; border-bottom: 1px solid #2d3748; display: flex; gap: 0; overflow-x: auto; flex-shrink: 0; }
+.tabs-bar::-webkit-scrollbar { height: 3px; }
+.tabs-bar::-webkit-scrollbar-thumb { background: #3a4060; border-radius: 2px; }
+.tab { display: flex; align-items: center; gap: 6px; padding: 10px 18px; font-size: .82rem; font-weight: 600; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: color .15s; user-select: none; }
+.tab:hover { color: #c8d3f0; }
+.tab.tab-active { color: #f59e0b; border-bottom-color: #f59e0b; }
+.tab .tab-close { color: #3a4060; font-size: .7rem; margin-left: 2px; transition: color .15s; }
+.tab:hover .tab-close { color: #f87171; }
+
+/* Main content */
+.main-wrap { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.main { overflow-y: auto; padding: 24px; flex: 1; }
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 12px; color: #4a5568; }
+.empty-state .icon { font-size: 3rem; }
+.progress-card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+.progress-title { font-size: 1rem; font-weight: 700; margin-bottom: 16px; }
+.progress-bar-bg { background: #2d3748; border-radius: 99px; height: 8px; margin-bottom: 8px; }
+.progress-bar { background: linear-gradient(90deg, #f59e0b, #d97706); border-radius: 99px; height: 8px; transition: width .5s; }
+.progress-step { font-size: .82rem; color: #8892a4; margin-top: 6px; }
+
+/* Dossier */
+.dossier { display: flex; flex-direction: column; gap: 20px; }
+.section-card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 12px; padding: 20px; }
+.section-title { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.section-title .icon { font-size: 1rem; }
+.offer-hero { background: linear-gradient(135deg, #1a2a3a, #1a1d2e); border: 1px solid #3a5a7a; border-radius: 12px; padding: 24px; }
+.offer-hero .headline { font-size: 1.3rem; font-weight: 800; color: #f59e0b; margin-bottom: 8px; line-height: 1.3; }
+.offer-hero .promise { font-size: 1rem; color: #e2e8f0; margin-bottom: 16px; line-height: 1.5; }
+.offer-meta { display: flex; gap: 12px; flex-wrap: wrap; }
+.offer-meta-item { background: #0d1117; border-radius: 8px; padding: 10px 14px; }
+.offer-meta-item .label { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 4px; }
+.offer-meta-item .value { font-size: .88rem; font-weight: 700; color: #e2e8f0; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { background: #1e2a3a; color: #93c5fd; font-size: .75rem; padding: 4px 10px; border-radius: 6px; }
+.tag.red { background: #2d1a1a; color: #f87171; }
+.tag.green { background: #1a3a2a; color: #4ade80; }
+.tag.yellow { background: #2d2a1a; color: #fbbf24; }
+.tag.purple { background: #2a1a3a; color: #c084fc; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.sub-section { margin-bottom: 14px; }
+.sub-label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 6px; }
+.sub-value { font-size: .88rem; color: #e2e8f0; line-height: 1.5; }
+.list-items { display: flex; flex-direction: column; gap: 4px; }
+.list-item { font-size: .82rem; color: #cbd5e1; padding: 6px 10px; background: #0d1117; border-radius: 6px; border-left: 2px solid #4f6ef7; }
+.list-item.red { border-left-color: #ef4444; }
+.list-item.green { border-left-color: #22c55e; }
+.list-item.yellow { border-left-color: #f59e0b; }
+.list-item.purple { border-left-color: #a855f7; }
+.angle-card { background: #0d1117; border: 1px solid #2d3748; border-radius: 10px; padding: 16px; }
+.angle-card .titre { font-size: .95rem; font-weight: 700; color: #7c9ef8; margin-bottom: 8px; }
+.angle-card .angle-label { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 4px; margin-top: 10px; }
+.angle-card .hook { font-size: .82rem; color: #e2e8f0; background: #161b22; border-radius: 6px; padding: 10px; margin-top: 4px; line-height: 1.5; font-style: italic; border-left: 3px solid #f59e0b; }
+.angle-card .why { font-size: .78rem; color: #8892a4; margin-top: 6px; }
+.score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.score-item { text-align: center; background: #0d1117; border-radius: 8px; padding: 14px 10px; }
+.score-value { font-size: 2rem; font-weight: 900; }
+.score-item .label { font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-top: 4px; }
+.score-item .reason { font-size: .68rem; color: #8892a4; margin-top: 4px; }
+.score-high { color: #4ade80; }
+.score-mid { color: #fbbf24; }
+.score-low { color: #f87171; }
+.verdict-box { background: #0d1117; border-radius: 8px; padding: 16px; margin-top: 12px; }
+.verdict-reco { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+.verdict-text { font-size: .9rem; color: #e2e8f0; font-style: italic; }
+.brief-box { background: #0d1117; border-radius: 10px; padding: 16px; }
+.brief-box .titre { font-size: 1rem; font-weight: 700; color: #7c9ef8; margin-bottom: 10px; }
+.brief-box .brief-text { font-size: .85rem; color: #cbd5e1; line-height: 1.6; margin-bottom: 12px; }
+.brief-box .cta-text { font-size: .85rem; color: #4ade80; background: #1a3a2a; border-radius: 6px; padding: 10px; font-style: italic; }
+.btn-studio { display: inline-flex; align-items: center; gap: 8px; background: #4f6ef7; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-size: .88rem; font-weight: 700; cursor: pointer; margin-top: 14px; text-decoration: none; transition: background .2s; }
+.btn-studio:hover { background: #3d5ce0; }
+.btn-copy { display: inline-flex; align-items: center; gap: 6px; background: #1a2a3a; color: #60a5fa; border: 1px solid #2d4a6a; padding: 6px 14px; border-radius: 6px; font-size: .78rem; cursor: pointer; }
+.btn-copy:hover { background: #2d4a6a; }
+.angle-badge { display: inline-block; font-size: .65rem; font-weight: 700; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; background: #2d2a1a; color: #fbbf24; margin-bottom: 8px; }
+.copy-trigger { cursor: pointer; }
+.copy-trigger:hover { color: #f59e0b; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .sidebar { max-height: 250px; }
+  .grid-2, .grid-3, .score-grid { grid-template-columns: 1fr; }
+}
+
+/* Clone modal */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; display: flex; align-items: center; justify-content: center; }
+.modal-box { background: #1a1d2e; border: 1px solid #3a4060; border-radius: 14px; padding: 28px; width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+.modal-title { font-size: 1rem; font-weight: 800; margin-bottom: 16px; }
+.modal-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 6px; display: block; }
+.modal-textarea { width: 100%; background: #0d1117; border: 1px solid #3a4060; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; font-size: .88rem; outline: none; resize: vertical; min-height: 80px; }
+.modal-textarea:focus { border-color: #f59e0b; }
+.modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+.btn-generate { flex: 1; background: linear-gradient(135deg, #f59e0b, #d97706); color: #0d1117; border: none; padding: 12px; border-radius: 8px; font-size: .95rem; font-weight: 800; cursor: pointer; }
+.btn-generate:disabled { background: #2d3748; color: #64748b; cursor: not-allowed; }
+.btn-cancel { background: #2d3748; color: #8892a4; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-size: .88rem; }
+.clone-block { background: #0d1117; border-radius: 10px; padding: 14px; margin-bottom: 10px; position: relative; }
+.clone-block-title { font-size: .65rem; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #64748b; margin-bottom: 8px; }
+.clone-text { font-size: .9rem; color: #e2e8f0; line-height: 1.6; white-space: pre-wrap; }
+.clone-headline { font-size: 1.2rem; font-weight: 800; color: #f59e0b; line-height: 1.3; }
+.btn-copy-block { position: absolute; top: 10px; right: 10px; background: #1a2a3a; border: 1px solid #2d4060; color: #60a5fa; padding: 4px 10px; border-radius: 5px; font-size: .68rem; cursor: pointer; }
+.btn-copy-block:hover { background: #2d4060; }
+.clone-spinner { text-align: center; padding: 30px; color: #8892a4; }
+  @keyframes mp-spin { to { transform: rotate(360deg); } }
+  @keyframes mp-pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .mp-step-active { color: #c084fc !important; font-weight: 600; }
+  .mp-step-active .mp-icon { display:inline-block; animation: mp-spin 1s linear infinite; }
+  .mp-step-done { color: #4ade80 !important; }
+  .mp-timer { font-size:.68rem; color:#6b7280; margin-left:8px; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<div class="header">
+  <span style="font-size:1.4rem">🔍</span>
+  <h1>Offer Decoder</h1>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-form">
+      <label>URL de la landing page</label>
+      <input type="text" class="url-input" id="url-input" placeholder="https://offre-affiliation.com" />
+      <button class="btn-decode" id="btn-decode" onclick="startDecode()">🔍 Decoder cette offre</button>
+    </div>
+    <div class="offers-list" id="offers-list">
+      <div style="font-size:.75rem;color:#4a5568;padding:8px 4px">Aucune analyse pour l'instant</div>
+    </div>
+  </div>
+
+  <div class="main-wrap">
+    <div class="tabs-bar" id="tabs-bar" style="display:none"></div>
+    <div class="main" id="main-content">
+      <div class="empty-state">
+        <div class="icon">🔍</div>
+        <div style="font-size:1.1rem;font-weight:700;color:#e2e8f0">Offer Decoder</div>
+        <div style="font-size:.88rem;text-align:center;max-width:300px">Colle une URL de LP affiliée → dossier complet en 2 minutes</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const _p = window.location.pathname; const BASE = window.location.origin + (_p.endsWith('/') ? _p : _p.substring(0, _p.lastIndexOf('/') + 1));
+let currentId = null;
+let pollInterval = null;
+
+// ── Tab system ────────────────────────────────────────────────────────────────
+const _tabs = {};
+let _activeTab = null;
+let _tabOrder = [];
+
+// ── Persistance localStorage ──────────────────────────────────────────────────
+const TAB_STORE = 'od_tabs_v2';
+function _saveTabs() {
+  try {
+    const data = { tabs: {}, order: _tabOrder, active: _activeTab, offerId: currentId };
+    _tabOrder.forEach(k => {
+      // Ne stocke pas les spinners (contenu temporaire)
+      if (_tabs[k] && !_tabs[k].html.includes('animation:spin')) {
+        data.tabs[k] = { label: _tabs[k].label, html: _tabs[k].html };
+      }
+    });
+    localStorage.setItem(TAB_STORE, JSON.stringify(data));
+  } catch(e) {}
+}
+function _restoreTabs() {
+  try {
+    const raw = localStorage.getItem(TAB_STORE);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data.tabs || !data.order) return;
+    data.order.forEach(k => {
+      if (data.tabs[k]) {
+        _tabs[k] = data.tabs[k];
+        _tabOrder.push(k);
+      }
+    });
+    if (_tabOrder.length) {
+      _activeTab = (data.active && _tabs[data.active]) ? data.active : _tabOrder[0];
+      currentId = data.offerId || null;
+      document.getElementById('main-content').innerHTML = _tabs[_activeTab].html;
+      _renderTabBar();
+    }
+  } catch(e) {}
+}
+
+function addTab(id, label, html) {
+  if (!_tabs[id]) _tabOrder.push(id);
+  _tabs[id] = { label, html };
+  _renderTabBar();
+  showTab(id);
+  _saveTabs();
+}
+
+function updateTabContent(id, html) {
+  if (_tabs[id]) _tabs[id].html = html;
+  if (_activeTab === id) document.getElementById('main-content').innerHTML = html;
+  _saveTabs();
+}
+
+function _renderTabBar() {
+  const bar = document.getElementById('tabs-bar');
+  if (_tabOrder.length <= 1) { bar.style.display = 'none'; return; }
+  bar.style.display = 'flex';
+  bar.innerHTML = _tabOrder.map(k => {
+    if (!_tabs[k]) return '';
+    const active = k === _activeTab;
+    const isAnalysis = k === 'analysis';
+    return `<div class="tab${active?' tab-active':''}" onclick="showTab('${k}')">
+      ${_tabs[k].label}
+      ${!isAnalysis ? `<span class="tab-close" onclick="event.stopPropagation();removeTab('${k}')">✕</span>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function showTab(id) {
+  if (!_tabs[id]) return;
+  _activeTab = id;
+  document.getElementById('main-content').innerHTML = _tabs[id].html;
+  _renderTabBar();
+  _saveTabs();
+}
+
+function removeTab(id) {
+  delete _tabs[id];
+  _tabOrder = _tabOrder.filter(k => k !== id);
+  if (_activeTab === id) {
+    _activeTab = _tabOrder[0] || null;
+    document.getElementById('main-content').innerHTML = _activeTab ? _tabs[_activeTab].html : '';
+  }
+  _renderTabBar();
+  _saveTabs();
+}
+
+function clearTabs() {
+  Object.keys(_tabs).forEach(k => delete _tabs[k]);
+  _tabOrder = [];
+  _activeTab = null;
+  document.getElementById('tabs-bar').style.display = 'none';
+  localStorage.removeItem(TAB_STORE);
+}
+
+// ── Core ─────────────────────────────────────────────────────────────────────
+async function startDecode() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) return alert('Colle une URL');
+  document.getElementById('btn-decode').disabled = true;
+  try {
+    const r = await fetch(BASE + 'api/offers', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ url })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    document.getElementById('url-input').value = '';
+    showProgress(data.id, url);
+    loadList();
+    pollJob(data.id);
+  } catch(e) { alert('Erreur: ' + e.message); }
+  finally { document.getElementById('btn-decode').disabled = false; }
+}
+
+function showProgress(id, url) {
+  currentId = id;
+  clearTabs();
+  document.getElementById('main-content').innerHTML = `
+    <div class="progress-card">
+      <div class="progress-title">🔍 Décodage en cours — <span style="color:#8892a4;font-weight:400;font-size:.88rem">${url}</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+      <div class="progress-step" id="pstep">Initialisation...</div>
+    </div>`;
+}
+
+function pollJob(id) {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(async () => {
+    try {
+      const r = await fetch(BASE + 'api/offers/' + id + '/status');
+      const data = await r.json();
+      if (document.getElementById('pbar')) {
+        document.getElementById('pbar').style.width = (data.progress || 0) + '%';
+        document.getElementById('pstep').textContent = data.step || '';
+      }
+      if (data.status === 'completed') {
+        clearInterval(pollInterval);
+        loadOffer(id);
+        loadList();
+      } else if (data.status === 'error') {
+        clearInterval(pollInterval);
+        document.getElementById('main-content').innerHTML = `<div style="padding:40px;color:#f87171">❌ Erreur: ${data.error}</div>`;
+        loadList();
+      }
+    } catch(e) {}
+  }, 2000);
+}
+
+async function loadMarketPulse(offerId) {
+  const btn = document.getElementById('btn-market-pulse');
+  const section = document.getElementById('market-pulse-section');
+  if (!section) return;
+  btn.disabled = true; btn.textContent = '⟳ Chargement...';
+  section.style.display = 'block';
+
+  let _stepTimers = {};
+  function stepHtml(id, icon, label, state) {
+    const cls = state === 'active' ? 'mp-step-active' : state === 'done' ? 'mp-step-done' : 'mp-step-wait';
+    return '<div id="' + id + '" class="' + cls + '" style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05)">'
+      + '<div style="display:flex;align-items:center;gap:8px">'
+      + '<span class="mp-icon" style="font-size:1rem;min-width:22px">' + icon + '</span>'
+      + '<span style="font-size:.83rem;flex:1;font-weight:600">' + label + '</span>'
+      + '<span class="mp-timer" id="' + id + '-timer" style="font-size:.68rem;color:#6b7280;font-variant-numeric:tabular-nums"></span>'
+      + '</div>'
+      + '<div id="' + id + '-sub" style="font-size:.72rem;color:#7b829a;margin-top:3px;padding-left:30px;min-height:14px"></div>'
+      + '</div>';
+  }
+  function startTimer(stepId) {
+    const start = Date.now();
+    _stepTimers[stepId] = setInterval(() => {
+      const el = document.getElementById(stepId + '-timer');
+      if (el) el.textContent = ((Date.now() - start)/1000).toFixed(1) + 's';
+    }, 100);
+  }
+  function stopTimer(stepId) { clearInterval(_stepTimers[stepId]); }
+  function setSub(stepId, msg) {
+    const el = document.getElementById(stepId + '-sub');
+    if (el) el.textContent = msg;
+  }
+  function setStep(stepId, icon, label, state) {
+    const el = document.getElementById(stepId);
+    if (!el) return;
+    stopTimer(stepId);
+    const cls = state === 'active' ? 'mp-step-active' : state === 'done' ? 'mp-step-done' : 'mp-step-wait';
+    el.className = cls;
+    el.querySelector('.mp-icon').textContent = icon;
+    el.querySelector('span:nth-child(2)').textContent = label;
+    if (state === 'active') startTimer(stepId);
+  }
+
+  section.innerHTML = '<div style="background:#1a1130;border:1px solid #3a1a5a;border-radius:12px;padding:20px;margin-bottom:20px">'
+    + '<div style="color:#c084fc;font-weight:800;font-size:.95rem;margin-bottom:14px">📈 Market Pulse</div>'
+    + '<div id="mp-steps-container">'
+    + stepHtml('mp-step-news', '⟳', 'Actualités récentes', 'active')
+    + stepHtml('mp-step-trends', '⏳', 'Volume de contenu (Brave Search)', 'wait')
+    + stepHtml('mp-step-analysis', '⏳', 'Synthèse Claude', 'wait')
+    + '</div></div>';
+  startTimer('mp-step-news');
+
+  let trendsData = null, newsData = null, pulseData = null;
+
+  try {
+    const es = new EventSource(BASE + 'api/offers/' + offerId + '/market-pulse');
+    es.onmessage = (e) => {
+      const d = JSON.parse(e.data);
+
+      if (d.step === 'sub') {
+        setSub('mp-step-' + d.step_id, d.msg);
+      }
+      if (d.step === 'news' && d.status === 'done') {
+        newsData = d.data;
+        setStep('mp-step-news', '✅', (newsData?.articles?.length || 0) + ' articles · ' + (newsData?.source || 'none'), 'done');
+        setStep('mp-step-trends', '⟳', 'Volume de contenu...', 'active');
+      }
+      if (d.step === 'trends' && d.status === 'done') {
+        trendsData = d.data;
+        setStep('mp-step-trends', '✅',
+          trendsData
+            ? 'Volume · ' + trendsData.trend.label + ' · ' + trendsData.explanation
+            : 'Volume · non disponible',
+          'done');
+        setStep('mp-step-analysis', '⟳', 'Synthèse Claude...', 'active');
+      }
+      if (d.step === 'complete') {
+        trendsData = d.trends; newsData = d.news; pulseData = d.pulse;
+        setStep('mp-step-analysis', '✅', 'Score : ' + (pulseData?.score_opportunite || '—') + '/10 · ' + (pulseData?.verdict || ''), 'done');
+        es.close();
+        renderMarketPulse(section, trendsData, newsData, pulseData);
+        btn.disabled = false; btn.textContent = '📈 Market Pulse';
+      }
+      if (d.step === 'error') {
+        Object.keys(_stepTimers).forEach(stopTimer);
+        section.innerHTML = '<div style="color:#f87171;padding:16px;background:#2a1020;border-radius:8px">❌ ' + d.msg + '</div>';
+        es.close(); btn.disabled = false; btn.textContent = '📈 Market Pulse';
+      }
+    };
+    es.onerror = () => {
+      Object.keys(_stepTimers).forEach(k => clearInterval(_stepTimers[k]));
+      es.close(); btn.disabled = false; btn.textContent = '📈 Market Pulse';
+    };
+  } catch(e) {
+    section.innerHTML = '<div style="color:#f87171;padding:16px">❌ ' + e.message + '</div>';
+    btn.disabled = false; btn.textContent = '📈 Market Pulse';
+  }
+}
+
+function renderMarketPulse(section, trends, news, pulse) {
+  const scoreColor = (s) => s >= 7 ? '#4ade80' : s >= 5 ? '#fbbf24' : '#f87171';
+  const trendIcon = trends?.trend?.direction === 'up' ? '📈' : trends?.trend?.direction === 'down' ? '📉' : '➡️';
+
+  // Mini sparkline SVG
+  let sparkline = '';
+  if (trends?.timeline?.length > 0) {
+    const vals = trends.timeline.map(p => p.value);
+    const max = Math.max(...vals, 1);
+    const w = 200, h = 40;
+    const pts = vals.map((v, i) => {
+      const x = Math.round((i / (vals.length - 1)) * w);
+      const y = Math.round(h - (v / max) * h);
+      return x + ',' + y;
+    }).join(' ');
+    const col = trends.trend?.direction === 'up' ? '#4ade80' : trends.trend?.direction === 'down' ? '#f87171' : '#fbbf24';
+    sparkline = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block;margin-top:4px"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  }
+
+  let html = '<div style="background:#1a1130;border:1px solid #3a1a5a;border-radius:12px;padding:20px;margin-bottom:20px;display:flex;flex-direction:column;gap:16px">';
+  html += '<div style="display:flex;align-items:center;justify-content:space-between"><div style="color:#c084fc;font-weight:800;font-size:.95rem">📈 Market Pulse</div>';
+  if (pulse?.score_opportunite) html += '<div style="font-size:1.8rem;font-weight:900;color:' + scoreColor(pulse.score_opportunite) + '">' + pulse.score_opportunite + '<span style="font-size:.7rem;color:#64748b">/10</span></div>';
+  html += '</div>';
+
+  if (pulse?.verdict) html += '<div style="background:#0d1117;border-radius:8px;padding:12px;font-size:.9rem;color:#e2e8f0;font-style:italic">' + pulse.verdict + '</div>';
+
+  // Trends block
+  if (trends) {
+    html += '<div style="background:#0d1117;border-radius:8px;padding:14px">';
+    html += '<div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#64748b;margin-bottom:8px">Google Trends — ' + (trends.keyword || '') + '</div>';
+    html += '<div style="display:flex;align-items:center;gap:10px">';
+    html += '<div style="font-size:1.4rem">' + trendIcon + '</div>';
+    html += '<div><div style="font-size:1rem;font-weight:800;color:' + (trends.trend?.direction === 'up' ? '#4ade80' : trends.trend?.direction === 'down' ? '#f87171' : '#fbbf24') + '">' + (trends.trend?.label || '?') + '</div>';
+    html += '<div style="font-size:.72rem;color:#64748b">Interet moyen : ' + (trends.averageInterest || 0) + '/100 sur 12 mois</div></div>';
+    html += '</div>' + sparkline + '</div>';
+  }
+
+  // Synthese
+  if (pulse?.signal_fort) {
+    html += '<div style="background:#1a3a2a;border-radius:8px;padding:12px"><div style="font-size:.65rem;font-weight:700;text-transform:uppercase;color:#4ade80;margin-bottom:4px">Signal fort</div><div style="font-size:.85rem;color:#e2e8f0">' + pulse.signal_fort + '</div></div>';
+  }
+  if (pulse?.timing) {
+    html += '<div><div style="font-size:.65rem;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:4px">Timing</div><div style="font-size:.82rem;color:#e2e8f0">' + pulse.timing + '</div></div>';
+  }
+
+  // Opportunites + Risques
+  if (pulse?.opportunites?.length || pulse?.risques?.length) {
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
+    if (pulse.opportunites?.length) {
+      html += '<div><div style="font-size:.65rem;font-weight:700;color:#4ade80;text-transform:uppercase;margin-bottom:6px">Opportunites</div>';
+      html += pulse.opportunites.map(o => '<div style="font-size:.75rem;color:#cbd5e1;padding:4px 8px;background:#0d1117;border-radius:4px;border-left:2px solid #22c55e;margin-bottom:3px">' + o + '</div>').join('');
+      html += '</div>';
+    }
+    if (pulse.risques?.length) {
+      html += '<div><div style="font-size:.65rem;font-weight:700;color:#f87171;text-transform:uppercase;margin-bottom:6px">Risques</div>';
+      html += pulse.risques.map(r => '<div style="font-size:.75rem;color:#cbd5e1;padding:4px 8px;background:#0d1117;border-radius:4px;border-left:2px solid #ef4444;margin-bottom:3px">' + r + '</div>').join('');
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+
+  // Angles actualite
+  if (pulse?.angles_actualite?.length) {
+    html += '<div><div style="font-size:.65rem;font-weight:700;color:#c084fc;text-transform:uppercase;margin-bottom:6px">Angles bases sur actu</div>';
+    html += pulse.angles_actualite.map(a => '<div style="font-size:.75rem;color:#cbd5e1;padding:6px 10px;background:#1a1130;border-radius:6px;border-left:2px solid #a855f7;margin-bottom:4px">' + a + '</div>').join('');
+    html += '</div>';
+  }
+
+  // Recommandation
+  if (pulse?.recommandation) {
+    html += '<div style="background:#1a2a3a;border:1px solid #2d4060;border-radius:8px;padding:14px"><div style="font-size:.65rem;font-weight:700;color:#60a5fa;text-transform:uppercase;margin-bottom:6px">Recommandation</div><div style="font-size:.88rem;color:#e2e8f0;line-height:1.6">' + pulse.recommandation + '</div></div>';
+  }
+
+  // News
+  if (news?.articles?.length) {
+    html += '<div><div style="font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#64748b;margin-bottom:8px">Actualites recentes (' + news.source + ')</div>';
+    html += '<div style="display:flex;flex-direction:column;gap:6px">';
+    html += news.articles.slice(0, 6).map(a =>
+      '<a href="' + a.url + '" target="_blank" style="display:block;background:#0d1117;border-radius:6px;padding:10px;text-decoration:none;border:1px solid #1e293b">'
+      + '<div style="font-size:.8rem;color:#e2e8f0;font-weight:600;margin-bottom:2px">' + a.title + '</div>'
+      + '<div style="font-size:.68rem;color:#4a5568">' + a.source + (a.age ? ' · ' + a.age : '') + '</div>'
+      + '</a>'
+    ).join('');
+    html += '</div></div>';
+  }
+
+  html += '</div>';
+  section.innerHTML = html;
+}
+
+async function exportPdf(id) {
+  const btn = event.target;
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳ Génération...';
+  try {
+    const r = await fetch(BASE + 'api/offers/' + id);
+    const data = await r.json();
+    if (!data.analysis) throw new Error('Analyse vide');
+    const html = buildPrintHtml(data);
+    // Create a blob and download as PDF
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8'  });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = id + '.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch(e) { alert('Erreur export: ' + e.message); }
+  finally { btn.disabled = false; btn.textContent = orig; }
+}
+
+function buildPrintHtml(data) {
+  const a = data.analysis || {};
+  const s = a.snapshot || {};
+  const aud = a.audience || {};
+  const ci = a.copy_intelligence || {};
+  const gaps = a.gaps_et_faiblesses || {};
+  const strat = a.strategie_contenu || {};
+  const score = a.score_affilie || {};
+  const brief = a.brief_studio || {};
+  const recoColor = score.recommandation === 'go' ? '#16a34a' : score.recommandation === 'no_go' ? '#dc2626' : '#d97706';
+  const recoText  = score.recommandation === 'go' ? '✅ GO' : score.recommandation === 'no_go' ? '❌ NO GO' : '⚠️ GO avec réserves';
+  const sc = (v) => v >= 7.5 ? '#16a34a' : v >= 5 ? '#d97706' : '#dc2626';
+  const li = (items, col) => (items||[]).map(i => `<li style="padding:4px 8px;border-left:3px solid ${col||'#3b82f6'};margin-bottom:3px;font-size:12px">${i}</li>`).join('');
+  const angles = (strat.angles_video||[]).map((v,i) => `
+    <div style="margin-bottom:12px;border:1px solid #e5e7eb;border-radius:6px;padding:12px;page-break-inside:avoid">
+      <b style="color:#1e40af">📹 Angle ${i+1} — ${v.titre||''}</b><br>
+      <span style="font-size:11px;color:#6b7280">${v.angle||''}</span><br>
+      <div style="background:#fffbeb;border-left:3px solid #f59e0b;padding:8px;margin:6px 0;font-size:12px;font-style:italic">"${v.hook_30s||''}"</div>
+      <span style="font-size:11px;color:#6b7280">${v.pourquoi_ca_marche||''}</span>
+      ${v.lien_offre ? `<br><span style="font-size:11px;color:#16a34a">${v.lien_offre}</span>` : ''}
+    </div>`).join('');
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Offer Decoder — ${s.nom_offre||data.domain}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,'Segoe UI',sans-serif;color:#111827;background:#fff;font-size:13px;line-height:1.5;padding:30px 40px}
+    h2{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#6b7280;margin:18px 0 8px;border-bottom:2px solid #f3f4f6;padding-bottom:5px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    ul{list-style:none;padding:0}
+    @page{margin:15mm 12mm}
+    @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  </style></head><body>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;border-bottom:3px solid #1e40af;padding-bottom:14px">
+    <div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#9ca3af">Offer Decoder — Dossier Affilié</div>
+      <div style="font-size:20px;font-weight:900;color:#111827;margin:4px 0">${s.nom_offre||data.domain}</div>
+      <a href="${data.url}" style="font-size:11px;color:#3b82f6">${data.url}</a>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:32px;font-weight:900;color:${sc(score.score_global)}">${score.score_global||'—'}<span style="font-size:12px;color:#9ca3af">/10</span></div>
+      <div style="font-size:14px;font-weight:800;color:${recoColor}">${recoText}</div>
+      <div style="font-size:10px;color:#9ca3af">${new Date().toLocaleDateString('fr-FR')}</div>
+    </div>
+  </div>
+
+  <div style="background:#f8fafc;border:2px solid #e2e8f0;border-radius:8px;padding:16px;margin-bottom:16px">
+    <div style="font-size:16px;font-weight:900;color:#1e293b;margin-bottom:6px">"${s.headline_principal||'—'}"</div>
+    <div style="font-size:13px;color:#374151;margin-bottom:10px">${s.promesse_core||''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${[['Niche',s.niche],['Format',s.format_produit],['Prix',s.prix?.front_end],['Garantie',s.garantie]].map(([l,v])=>v?`<div style="background:#fff;border:1px solid #e5e7eb;border-radius:5px;padding:6px 10px"><div style="font-size:9px;font-weight:700;text-transform:uppercase;color:#9ca3af">${l}</div><div style="font-size:12px;font-weight:700">${v}</div></div>`:'').join('')}
+    </div>
+  </div>
+
+  <h2>Score Affilié</h2>
+  <div style="display:flex;gap:10px;margin-bottom:12px">
+    ${[['Potentiel conversion',score.potentiel_conversion,score.potentiel_conversion_raison],['Facilité promo',score.facilite_promotion,score.facilite_promotion_raison],['Qualité offre',score.qualite_offre,score.qualite_offre_raison]].map(([l,v,r])=>`<div style="flex:1;text-align:center;background:#f9fafb;border-radius:6px;padding:10px"><div style="font-size:24px;font-weight:900;color:${sc(v)}">${v||'—'}</div><div style="font-size:9px;text-transform:uppercase;color:#9ca3af">${l}</div><div style="font-size:9px;color:#9ca3af;margin-top:2px">${r||''}</div></div>`).join('')}
+  </div>
+  <div style="background:#f9fafb;border-radius:6px;padding:12px;margin-bottom:16px">
+    <b style="color:${recoColor}">${(score.recommandation||'').toUpperCase().replace(/_/g,' ')}</b>
+    <div style="font-size:12px;font-style:italic;color:#374151;margin-top:4px">${score.verdict||''}</div>
+    ${score.reserves?.length ? `<ul style="margin-top:6px">${li(score.reserves,'#f59e0b')}</ul>` : ''}
+  </div>
+
+  <h2>Audience Cible</h2>
+  <div class="grid2" style="margin-bottom:16px">
+    <div>
+      <b style="font-size:10px;color:#9ca3af;text-transform:uppercase">Profil</b>
+      <p style="font-size:12px;margin-bottom:8px">${aud.profil_cible||'—'}</p>
+      <b style="font-size:10px;color:#d97706;text-transform:uppercase">Rêve vendu</b>
+      <p style="font-size:12px;font-weight:700;color:#d97706">${aud.reve_vendu||'—'}</p>
+    </div>
+    <div>
+      <b style="font-size:10px;color:#dc2626;text-transform:uppercase">Douleurs</b>
+      <ul style="margin-bottom:8px">${li(aud.douleurs_adressees,'#dc2626')}</ul>
+      <b style="font-size:10px;color:#16a34a;text-transform:uppercase">Désirs</b>
+      <ul>${li(aud.desirs_exploites,'#16a34a')}</ul>
+    </div>
+  </div>
+
+  <h2>Copy Intelligence</h2>
+  <div class="grid2" style="margin-bottom:16px">
+    <div>
+      <div style="font-size:16px;font-weight:800;color:#7c3aed;margin-bottom:6px">${(ci.angle_principal||'').toUpperCase()}</div>
+      <p style="font-size:12px;margin-bottom:8px">${ci.angle_description||''}</p>
+      <b style="font-size:10px;color:#9ca3af;text-transform:uppercase">Phrases clés</b>
+      <ul>${li(ci.phrases_cles,'#f59e0b')}</ul>
+    </div>
+    <div>
+      <b style="font-size:10px;color:#9ca3af;text-transform:uppercase">Triggers émotionnels</b>
+      <ul style="margin-bottom:8px">${li(ci.triggers_emotionnels,'#7c3aed')}</ul>
+      <b style="font-size:10px;color:#9ca3af;text-transform:uppercase">Objections traitées</b>
+      <ul>${li(ci.objections_traitees,'#16a34a')}</ul>
+    </div>
+  </div>
+
+  <h2 style="color:#dc2626">Gaps & Avantages Compétitifs</h2>
+  <div class="grid2" style="margin-bottom:16px;background:#fff5f5;border:1px solid #fecaca;border-radius:6px;padding:12px">
+    <div>
+      <ul style="margin-bottom:8px">${li(gaps.objections_non_traitees,'#dc2626')}</ul>
+      <ul>${li(gaps.faiblesses_lp,'#dc2626')}</ul>
+    </div>
+    <div>
+      <ul style="margin-bottom:8px">${li(gaps.angles_inexploites,'#f59e0b')}</ul>
+      <ul>${li(gaps.ce_que_toi_tu_peux_exploiter,'#16a34a')}</ul>
+    </div>
+  </div>
+
+  <h2>Stratégie Contenu — Angles Vidéo</h2>
+  <div style="margin-bottom:16px">${angles}</div>
+
+  <h2>Brief Studio</h2>
+  <div style="background:#eff6ff;border-radius:6px;padding:14px;margin-bottom:20px">
+    <div style="font-size:15px;font-weight:800;color:#1e40af;margin-bottom:8px">"${brief.titre_suggere||''}"</div>
+    <p style="font-size:12px;color:#374151;margin-bottom:8px">${brief.brief_video||''}</p>
+    <div style="background:#d1fae5;border-radius:4px;padding:8px;font-size:12px;font-style:italic;color:#065f46">"${brief.cta_fin_video||''}"</div>
+  </div>
+
+  <div style="border-top:1px solid #e5e7eb;padding-top:10px;font-size:10px;color:#9ca3af;display:flex;justify-content:space-between">
+    <span>Offer Decoder — ${data.domain}</span>
+    <span>Généré le ${new Date().toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'})}</span>
+  </div>
+  </body></html>`;
+}
+
+async function deleteOffer(id) {
+  if (!confirm('Supprimer cette analyse ?')) return;
+  await fetch(BASE + 'api/offers/' + id, { method: 'DELETE' });
+  if (currentId === id) { clearTabs(); document.getElementById('main-content').innerHTML = '<div class="empty-state"><div class="icon">🔍</div></div>'; currentId = null; }
+  loadList();
+}
+
+async function relaunchOffer(id, url) {
+  if (!confirm('Relancer cette URL ?')) return;
+  await fetch(BASE + 'api/offers/' + id, { method: 'DELETE' });
+  document.getElementById('url-input').value = url;
+  startDecode();
+}
+
+async function loadList() {
+  const r = await fetch(BASE + 'api/offers');
+  const offers = await r.json();
+  const el = document.getElementById('offers-list');
+  if (!offers.length) { el.innerHTML = '<div style="font-size:.75rem;color:#4a5568;padding:8px 4px">Aucune analyse</div>'; return; }
+  el.innerHTML = offers.map(o => {
+    const reco = o.recommandation || (o.status === 'pending' || o.status === 'running' ? 'pending' : '');
+    const badgeCls = reco === 'go' ? 'badge-go' : reco === 'no_go' ? 'badge-nogo' : reco === 'go_avec_reserves' ? 'badge-reserves' : 'badge-pending';
+    const badgeTxt = reco === 'go' ? '✅ GO' : reco === 'no_go' ? '❌ NO GO' : reco === 'go_avec_reserves' ? '⚠️ Réserves' : o.status === 'running' ? '⟳ En cours' : '⏳';
+    const score = o.score_global ? ` · ${o.score_global}/10` : '';
+    const name = o.nom_offre || o.domain || o.url;
+    const date = new Date(o.created_at).toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit'});
+    return `<div class="offer-card${currentId===o.id?' active':''}" onclick="loadOffer('${o.id}')">
+      <div class="domain">${o.domain || ''}</div>
+      <div class="offer-name">${name}</div>
+      <div class="meta">
+        <span class="badge-score ${badgeCls}">${badgeTxt}${score}</span>
+        ${o.niche ? '<span class="badge-score" style="background:#1a2a3a;color:#93c5fd">'+o.niche+'</span>' : ''}
+        <span class="date">${date}</span>
+      </div>
+      <div class="card-actions">
+        <button class="card-btn card-btn-rel" onclick="event.stopPropagation();relaunchOffer('${o.id}','${(o.url||'').replace(/'/g,"\\'")}')">🔄 Relancer</button>
+        <button class="card-btn card-btn-del" onclick="event.stopPropagation();deleteOffer('${o.id}')">🗑 Supprimer</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function loadOffer(id) {
+  currentId = id;
+  clearTabs();
+  loadList();
+  const r = await fetch(BASE + 'api/offers/' + id);
+  const data = await r.json();
+  if (data.status === 'running' || data.status === 'pending') {
+    showProgress(id, data.url);
+    pollJob(id);
+    return;
+  }
+  if (data.status === 'error') {
+    document.getElementById('main-content').innerHTML = `<div style="padding:40px;color:#f87171">❌ ${data.error}</div>`;
+    return;
+  }
+  renderDossier(data);
+}
+
+function scoreColor(s) {
+  if (!s) return 'score-mid';
+  return s >= 7.5 ? 'score-high' : s >= 5 ? 'score-mid' : 'score-low';
+}
+
+function tagList(items, cls='') {
+  if (!items?.length) return '<span style="color:#4a5568;font-size:.78rem">—</span>';
+  return `<div class="tag-list">${items.map(i=>`<span class="tag ${cls}">${i}</span>`).join('')}</div>`;
+}
+
+function listItems(items, cls='') {
+  if (!items?.length) return '<span style="color:#4a5568;font-size:.78rem">—</span>';
+  return `<div class="list-items">${items.map(i=>`<div class="list-item ${cls}">${i}</div>`).join('')}</div>`;
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).catch(()=>{});
+}
+
+async function launchRabbitHole(id) {
+  const btn = event.target;
+  const orig = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳ Lancement...';
+  try {
+    const r = await fetch(BASE + 'api/offers/' + id + '/rabbit-hole', { method: 'POST', headers: {'Content-Type':'application/json'} });
+    const d = await r.json();
+    if (!d.ok) throw new Error(d.error || 'Erreur');
+    btn.textContent = '✅ Lancé !';
+    setTimeout(() => { window.open('https://base.bastienbricout.com/rabbit/', '_blank'); }, 800);
+  } catch(e) {
+    btn.textContent = orig;
+    btn.disabled = false;
+    alert('Erreur Rabbit Hole : ' + e.message);
+  }
+}
+
+function renderDossier(data) {
+  const a = data.analysis;
+  if (!a) { document.getElementById('main-content').innerHTML = '<div style="padding:40px;color:#f87171">Analyse vide</div>'; return; }
+  const s = a.snapshot || {};
+  const aud = a.audience || {};
+  const ci = a.copy_intelligence || {};
+  const gaps = a.gaps_et_faiblesses || {};
+  const strat = a.strategie_contenu || {};
+  const score = a.score_affilie || {};
+  const brief = a.brief_studio || {};
+
+  const recoLabel = score.recommandation === 'go' ? '<span style="color:#4ade80;font-weight:800">✅ GO</span>'
+    : score.recommandation === 'no_go' ? '<span style="color:#f87171;font-weight:800">❌ NO GO</span>'
+    : '<span style="color:#fbbf24;font-weight:800">⚠️ GO avec réserves</span>';
+
+  const angleColors = { fear:'red', greed:'yellow', curiosity:'purple', identity:'green', urgency:'yellow', social_proof:'green' };
+  const angleCls = angleColors[ci.angle_principal] || '';
+
+  const actionBtns = '<div style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:12px">'
+    + '<button class="btn-decode" style="width:auto;padding:10px 20px;font-size:.88rem;background:#0d2218;border-color:#1a4a2a;color:#4ade80" onclick="launchRabbitHole(\''+data.id+'\')">🕳️ Rabbit Hole</button>'
+    + '<button class="btn-decode" id="btn-market-pulse" style="width:auto;padding:10px 20px;font-size:.88rem;background:#1a1130;border-color:#3a1a5a;color:#c084fc" onclick="loadMarketPulse(\''+data.id+'\')">📈 Market Pulse</button>'
+    + '<button class="btn-decode" style="width:auto;padding:10px 20px;font-size:.88rem;background:#1a2a3a;border-color:#2d4060;color:#60a5fa" onclick="exportPdf(\''+data.id+'\')">📄 Export PDF</button>'
+    + '<button class="btn-decode" style="width:auto;padding:10px 20px;font-size:.88rem" onclick="openCloneModal(\''+data.id+'\')">✍️ Copier cette offre</button>'
+    + '</div>'
+    + '<div id="market-pulse-section" style="display:none"></div>';
+
+  const html = actionBtns + `<div class="dossier">
+  <div class="offer-hero">
+    <div class="headline">"${s.headline_principal || 'Headline non détecté'}"</div>
+    <div class="promise">${s.promesse_core || ''}</div>
+    <div class="offer-meta">
+      <div class="offer-meta-item"><div class="label">Offre</div><div class="value">${s.nom_offre || '—'}</div></div>
+      <div class="offer-meta-item"><div class="label">Niche</div><div class="value">${s.niche || '—'}</div></div>
+      <div class="offer-meta-item"><div class="label">Format</div><div class="value">${s.format_produit || '—'}</div></div>
+      <div class="offer-meta-item"><div class="label">Prix front</div><div class="value">${s.prix?.front_end || '—'}</div></div>
+      <div class="offer-meta-item"><div class="label">Garantie</div><div class="value">${s.garantie || '—'}</div></div>
+      <div class="offer-meta-item"><div class="label">Score global</div><div class="value ${scoreColor(score.score_global)}" style="font-size:1.2rem">${score.score_global || '—'}/10</div></div>
+      <div class="offer-meta-item"><div class="label">LP Originale</div><div class="value"><a href="${data.url}" target="_blank" style="color:#f59e0b;font-size:.82rem;word-break:break-all;text-decoration:none" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">🔗 ${data.domain || data.url}</a></div></div>
+    </div>
+  </div>
+  <div class="section-card">
+    <div class="section-title"><span class="icon">🚦</span> Score Affilié — ${recoLabel}</div>
+    <div class="score-grid">
+      <div class="score-item"><div class="score-value ${scoreColor(score.potentiel_conversion)}">${score.potentiel_conversion || '—'}</div><div class="label">Potentiel conversion</div><div class="reason">${score.potentiel_conversion_raison || ''}</div></div>
+      <div class="score-item"><div class="score-value ${scoreColor(score.facilite_promotion)}">${score.facilite_promotion || '—'}</div><div class="label">Facilité promo</div><div class="reason">${score.facilite_promotion_raison || ''}</div></div>
+      <div class="score-item"><div class="score-value ${scoreColor(score.qualite_offre)}">${score.qualite_offre || '—'}</div><div class="label">Qualité offre</div><div class="reason">${score.qualite_offre_raison || ''}</div></div>
+    </div>
+    <div class="verdict-box">
+      <div class="verdict-reco" style="color:${score.recommandation==='go'?'#4ade80':score.recommandation==='no_go'?'#f87171':'#fbbf24'}">${score.recommandation?.toUpperCase()?.replace('_',' ') || ''}</div>
+      <div class="verdict-text">${score.verdict || ''}</div>
+      ${score.reserves?.length ? '<div style="margin-top:8px">'+listItems(score.reserves,'yellow')+'</div>' : ''}
+    </div>
+  </div>
+  <div class="section-card">
+    <div class="section-title"><span class="icon">🎯</span> Snapshot de l'offre</div>
+    <div class="grid-2">
+      <div>
+        <div class="sub-section"><div class="sub-label">Sous-promesse</div><div class="sub-value">${s.sous_promesse || '—'}</div></div>
+        <div class="sub-section"><div class="sub-label">Structure prix</div>${s.prix?.upsells?.length ? listItems(s.prix.upsells,'yellow') : '<span style="color:#4a5568;font-size:.78rem">Aucun upsell détecté</span>'}${s.prix?.bump?'<div style="margin-top:6px">'+listItems(['Bump: '+s.prix.bump])+'</div>':''}${s.prix?.recurring?'<div style="margin-top:6px">'+listItems(['Récurrent: '+s.prix.recurring],'green')+'</div>':''}</div>
+      </div>
+      <div><div class="sub-section"><div class="sub-label">Bonuses</div>${listItems(s.bonuses,'green')}</div></div>
+    </div>
+  </div>
+  <div class="section-card">
+    <div class="section-title"><span class="icon">👤</span> Audience cible</div>
+    <div class="grid-2">
+      <div>
+        <div class="sub-section"><div class="sub-label">Profil</div><div class="sub-value">${aud.profil_cible || '—'}</div></div>
+        <div class="sub-section"><div class="sub-label">Maturité</div>${tagList([aud.niveau_maturite,aud.age_approximatif].filter(Boolean))}</div>
+        <div class="sub-section"><div class="sub-label">Situation actuelle</div><div class="sub-value">${aud.situation_actuelle || '—'}</div></div>
+        <div class="sub-section"><div class="sub-label">Rêve vendu</div><div class="sub-value" style="color:#f59e0b">${aud.reve_vendu || '—'}</div></div>
+      </div>
+      <div>
+        <div class="sub-section"><div class="sub-label">Douleurs adressées</div>${listItems(aud.douleurs_adressees,'red')}</div>
+        <div class="sub-section"><div class="sub-label">Désirs exploités</div>${listItems(aud.desirs_exploites,'green')}</div>
+        <div class="sub-section"><div class="sub-label">Peurs levées</div>${listItems(aud.peurs_leverees,'yellow')}</div>
+      </div>
+    </div>
+  </div>
+  <div class="section-card">
+    <div class="section-title"><span class="icon">🧠</span> Copy Intelligence</div>
+    <div class="grid-2">
+      <div>
+        <div class="sub-section"><div class="sub-label">Angle principal</div><div style="margin-bottom:6px"><span class="tag ${angleCls}" style="font-size:.8rem;font-weight:800">${ci.angle_principal?.toUpperCase() || '—'}</span></div><div class="sub-value">${ci.angle_description || ''}</div></div>
+        <div class="sub-section"><div class="sub-label">Structure copy</div><div class="sub-value">${ci.structure_copy || '—'}</div></div>
+        <div class="sub-section"><div class="sub-label">Story arc</div><div class="sub-value">${ci.story_arc || '—'}</div></div>
+        <div class="sub-section"><div class="sub-label">Urgence / rareté</div><div class="sub-value">${ci.urgence_rarete || '—'}</div></div>
+      </div>
+      <div>
+        <div class="sub-section"><div class="sub-label">Triggers émotionnels</div>${listItems(ci.triggers_emotionnels,'purple')}</div>
+        <div class="sub-section"><div class="sub-label">Objections traitées</div>${listItems(ci.objections_traitees,'green')}</div>
+        <div class="sub-section"><div class="sub-label">Preuves sociales</div>${listItems(ci.preuves_sociales)}</div>
+        <div class="sub-section"><div class="sub-label">Phrases clés</div>${listItems(ci.phrases_cles,'yellow')}</div>
+      </div>
+    </div>
+  </div>
+  <div class="section-card" style="border-color:#3a2a2a">
+    <div class="section-title" style="color:#f87171"><span class="icon">⚠️</span> Gaps & Faiblesses — ce que tu peux exploiter</div>
+    <div class="grid-2">
+      <div>
+        <div class="sub-section"><div class="sub-label">Objections ignorées</div>${listItems(gaps.objections_non_traitees,'red')}</div>
+        <div class="sub-section"><div class="sub-label">Faiblesses LP</div>${listItems(gaps.faiblesses_lp,'red')}</div>
+      </div>
+      <div>
+        <div class="sub-section"><div class="sub-label">Angles inexploités</div>${listItems(gaps.angles_inexploites,'yellow')}</div>
+        <div class="sub-section"><div class="sub-label" style="color:#4ade80">✅ Tes avantages compétitifs</div>${listItems(gaps.ce_que_toi_tu_peux_exploiter,'green')}</div>
+      </div>
+    </div>
+  </div>
+  <div class="section-card">
+    <div class="section-title"><span class="icon">💡</span> Stratégie contenu — 5 angles vidéo</div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      ${(strat.angles_video || []).map((v,i) => `
+        <div class="angle-card">
+          <div class="angle-badge">Angle ${i+1}</div>
+          <div class="titre">📹 ${v.titre || ''}</div>
+          <div class="angle-label">Angle</div><div style="font-size:.82rem;color:#8892a4">${v.angle || ''}</div>
+          <div class="angle-label">Hook 30s</div><div class="hook">"${v.hook_30s || ''}"</div>
+          <div class="angle-label">Pourquoi ça marche</div><div class="why">${v.pourquoi_ca_marche || ''}</div>
+          <div class="angle-label">Lien naturel vers l'offre</div><div class="why" style="color:#4ade80">${v.lien_offre || ''}</div>
+        </div>`).join('')}
+    </div>
+    <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div><div class="sub-label">Meilleur trafic</div>${tagList(strat.meilleur_trafic,'green')}</div>
+      <div><div class="sub-label">Audiences chaudes</div>${tagList(strat.audiences_chaudes)}</div>
+      <div><div class="sub-label">CTAs naturels</div>${listItems(strat.cta_naturels,'yellow')}</div>
+    </div>
+    ${strat.compliance_risks?.length ? '<div style="margin-top:12px"><div class="sub-label" style="color:#f87171">⚠️ Compliance risks</div>'+listItems(strat.compliance_risks,'red')+'</div>' : ''}
+  </div>
+  <!-- VSL Section -->
+  ${data.vsl_analysis ? `
+  <div class="section-card" style="border-color:#3a1a5a">
+    <div class="section-title" style="color:#c084fc"><span class="icon">🎬</span> Déconstruction VSL — ${data.vsl_analysis.duree_estimee || ''}</div>
+    
+    <!-- Résumé + Score -->
+    <div style="display:grid;grid-template-columns:1fr auto;gap:16px;align-items:start;margin-bottom:16px">
+      <div style="background:#0d1117;border-radius:8px;padding:14px;font-size:.88rem;color:#e2e8f0;line-height:1.6">${data.vsl_analysis.resume_30s || ''}</div>
+      ${data.vsl_analysis.score_vsl ? `<div style="text-align:center;background:#1a1130;border-radius:10px;padding:14px 20px;border:1px solid #3a1a5a">
+        <div style="font-size:2rem;font-weight:900;color:#c084fc">${data.vsl_analysis.score_vsl.note || '—'}</div>
+        <div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.5px;color:#64748b;margin-top:2px">Score VSL</div>
+        <div style="font-size:.72rem;color:#94a3b8;margin-top:6px;max-width:140px">${data.vsl_analysis.score_vsl.verdict || ''}</div>
+      </div>` : ''}
+    </div>
+
+    <!-- Timeline structurelle -->
+    ${data.vsl_analysis.structure_timeline?.length ? `
+    <div class="sub-label" style="margin-bottom:10px">⏱️ Structure Timeline</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+      ${data.vsl_analysis.structure_timeline.map((ph, i) => {
+        const colors = ['#f87171','#fb923c','#fbbf24','#4ade80','#60a5fa','#c084fc'];
+        const c = colors[i % colors.length];
+        return `<div style="background:#0d1117;border-radius:8px;padding:12px 14px;border-left:3px solid ${c}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:.75rem;font-weight:800;color:${c}">${ph.phase || ''}</span>
+            <span style="font-size:.68rem;color:#4a5568">${ph.duree || ''}</span>
+          </div>
+          <div style="font-size:.82rem;color:#e2e8f0;margin-bottom:4px">${ph.contenu || ''}</div>
+          <div style="font-size:.72rem;color:#8892a4"><span style="color:#c084fc">Technique :</span> ${ph.technique || ''} — ${ph.pourquoi || ''}</div>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    <!-- Hook analyse -->
+    ${data.vsl_analysis.hook_analyse ? `
+    <div class="sub-label" style="margin-bottom:8px">🪝 Déconstruction du Hook</div>
+    <div style="background:#1a1130;border-radius:8px;padding:14px;margin-bottom:16px;border:1px solid #3a1a5a">
+      <div style="font-size:.95rem;font-style:italic;color:#f59e0b;margin-bottom:10px;line-height:1.5;border-left:3px solid #f59e0b;padding-left:10px">"${data.vsl_analysis.hook_analyse.texte_exact || ''}"</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div><div class="sub-label">Technique</div><div style="font-size:.82rem;color:#c084fc">${data.vsl_analysis.hook_analyse.technique || '—'}</div></div>
+        <div><div class="sub-label">Biais cognitif</div><div style="font-size:.82rem;color:#fbbf24">${data.vsl_analysis.hook_analyse.biais_cognitif || '—'}</div></div>
+      </div>
+      <div style="margin-top:8px"><div class="sub-label">Pourquoi ça accroche</div><div style="font-size:.82rem;color:#e2e8f0">${data.vsl_analysis.hook_analyse.pourquoi_ca_accroche || ''}</div></div>
+    </div>` : ''}
+
+    <!-- Frameworks -->
+    ${data.vsl_analysis.frameworks_identifies?.length ? `
+    <div class="sub-label" style="margin-bottom:8px">📐 Frameworks identifiés</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+      ${data.vsl_analysis.frameworks_identifies.map(f => `<div style="background:#1a1130;border-radius:8px;padding:10px 14px;flex:1;min-width:180px">
+        <div style="font-size:.78rem;font-weight:800;color:#c084fc;margin-bottom:4px">${f.framework || ''}</div>
+        <div style="font-size:.75rem;color:#8892a4">${f.description || ''}</div>
+      </div>`).join('')}
+    </div>` : ''}
+
+    <!-- Phrases qui font mouche -->
+    ${data.vsl_analysis.phrases_qui_font_mouche?.length ? `
+    <div class="sub-label" style="margin-bottom:8px">💥 Phrases qui font mouche</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
+      ${data.vsl_analysis.phrases_qui_font_mouche.map(p => `<div style="background:#0d1117;border-radius:8px;padding:12px;border-left:3px solid #f59e0b">
+        <div style="font-size:.88rem;font-style:italic;color:#f59e0b;margin-bottom:6px;line-height:1.5">"${p.phrase || ''}"</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <span style="font-size:.68rem;color:#4a5568">⏱ ${p.timing_estime || ''}</span>
+          <span style="font-size:.68rem;color:#c084fc">🧠 ${p.biais || ''}</span>
+        </div>
+        <div style="font-size:.75rem;color:#8892a4;margin-top:4px">${p.pourquoi || ''}</div>
+      </div>`).join('')}
+    </div>` : ''}
+
+    <!-- Storytelling -->
+    ${data.vsl_analysis.storytelling ? `
+    <div class="sub-label" style="margin-bottom:8px">📖 Storytelling</div>
+    <div style="background:#0d1117;border-radius:8px;padding:14px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+        <div><div class="sub-label">Type d'histoire</div><div style="font-size:.82rem;color:#c084fc">${data.vsl_analysis.storytelling.type_histoire || '—'}</div></div>
+        <div><div class="sub-label">Techniques émotionnelles</div>${(data.vsl_analysis.storytelling.techniques_emotionnelles||[]).map(t=>`<div style="font-size:.75rem;color:#fbbf24;margin-top:2px">• ${t}</div>`).join('')}</div>
+      </div>
+      <div><div class="sub-label">Arc narratif</div><div style="font-size:.82rem;color:#e2e8f0;line-height:1.5">${data.vsl_analysis.storytelling.arc_narratif || ''}</div></div>
+    </div>` : ''}
+
+    <!-- Psychologie -->
+    ${data.vsl_analysis.psychologie ? `
+    <div class="sub-label" style="margin-bottom:8px">🧠 Psychologie & Pression</div>
+    <div style="background:#0d1117;border-radius:8px;padding:14px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><div class="sub-label">Biais principaux</div>${(data.vsl_analysis.psychologie.biais_principaux||[]).map(b=>`<div class="list-item purple" style="margin-bottom:4px;font-size:.75rem">${b}</div>`).join('')}</div>
+        <div>
+          <div><div class="sub-label">Triggers émotionnels</div>${(data.vsl_analysis.psychologie.triggers_emotionnels||[]).map(t=>`<div class="list-item yellow" style="margin-bottom:4px;font-size:.75rem">${t}</div>`).join('')}</div>
+          <div style="margin-top:10px"><div class="sub-label">Gestion objections</div>${(data.vsl_analysis.psychologie.gestion_objections||[]).map(o=>`<div class="list-item green" style="margin-bottom:4px;font-size:.75rem">${o}</div>`).join('')}</div>
+        </div>
+      </div>
+      <div style="margin-top:10px"><div class="sub-label">Montée en pression</div><div style="font-size:.82rem;color:#e2e8f0">${data.vsl_analysis.psychologie.montee_en_pression || ''}</div></div>
+    </div>` : ''}
+
+    <!-- Ce qui fait que ça marche -->
+    ${data.vsl_analysis.ce_qui_fait_que_ca_marche ? `
+    <div style="background:#1a1130;border:1px solid #3a1a5a;border-radius:8px;padding:14px;margin-bottom:16px">
+      <div class="sub-label" style="color:#c084fc;margin-bottom:6px">✨ Pourquoi cette VSL convertit</div>
+      <div style="font-size:.88rem;color:#e2e8f0;line-height:1.6">${data.vsl_analysis.ce_qui_fait_que_ca_marche}</div>
+    </div>` : ''}
+
+    ${data.vsl_analysis.points_ameliorables?.length ? `<div><div class="sub-label" style="color:#f87171">⚠️ Points améliorables</div>${listItems(data.vsl_analysis.points_ameliorables,'red')}</div>` : ''}
+  </div>
+  ` : `
+  <div class="section-card" style="border-color:#2d3748;opacity:.6">
+    <div class="section-title"><span class="icon">🎬</span> Analyse VSL</div>
+    <div style="font-size:.82rem;color:#4a5568;padding:8px 0">Aucune VSL détectée sur cette landing page — analyse copy uniquement.</div>
+  </div>
+  `}
+
+  <div class="section-card" style="border-color:#2a3a5a">
+    <div class="section-title" style="color:#7c9ef8"><span class="icon">📋</span> Brief Studio — prêt à utiliser</div>
+    <div class="brief-box">
+      <div class="titre">"${brief.titre_suggere || ''}"</div>
+      <div class="angle-label" style="margin-top:8px">Brief vidéo</div>
+      <div class="brief-text">${brief.brief_video || ''}</div>
+      <div class="angle-label">CTA fin de vidéo</div>
+      <div class="cta-text">"${brief.cta_fin_video || ''}"</div>
+    </div>
+    <a class="btn-studio" href="${window.location.origin.replace(':3003','')}/geo-affiliate/studio/?offer_url=${encodeURIComponent(data.url)}&title=${encodeURIComponent(brief.titre_suggere||'')}&brief=${encodeURIComponent(brief.brief_video||'')}" target="_blank">🎬 Ouvrir dans AffiTube Studio</a>
+    <button class="btn-copy" style="margin-left:10px;margin-top:14px" onclick="copyText('${(brief.titre_suggere||'').replace(/'/g,"\\'")}\\n\\n${(brief.brief_video||'').replace(/'/g,"\\'")}')">📋 Copier le brief</button>
+  </div>
+</div>`;
+
+  addTab('analysis', '📊 Analyse', html);
+}
+
+// Init
+_restoreTabs();
+loadList();
+const urlParam = new URLSearchParams(window.location.search).get('url');
+if (urlParam) document.getElementById('url-input').value = urlParam;
+</script>
+
+<!-- Clone Modal -->
+<div class="modal-overlay" id="clone-modal" style="display:none">
+  <div class="modal-box">
+    <div class="modal-title">✍️ Copier cette offre</div>
+    <label class="modal-label">Brief d'adaptation (optionnel)</label>
+    <textarea class="modal-textarea" id="clone-brief" placeholder="Ex: adapter au marché français, ton plus direct, cibler les débutants, angle peur de rater..."></textarea>
+    <div id="clone-examples" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+      <span onclick="setBrief('Adapter au marché français, ton naturel et direct')" style="cursor:pointer;font-size:.72rem;background:#1a2a3a;color:#93c5fd;padding:3px 10px;border-radius:6px">🇫🇷 Marché FR</span>
+      <span onclick="setBrief('Angle agressif, urgence maximale, peur de rater')" style="cursor:pointer;font-size:.72rem;background:#2d1a1a;color:#f87171;padding:3px 10px;border-radius:6px">🔥 Agressif</span>
+      <span onclick="setBrief('Ton doux, empathique, cibler les débutants complets')" style="cursor:pointer;font-size:.72rem;background:#1a3a2a;color:#4ade80;padding:3px 10px;border-radius:6px">🌱 Débutants</span>
+      <span onclick="setBrief('Version courte pour email froid, pas de fioriture')" style="cursor:pointer;font-size:.72rem;background:#2d2a1a;color:#fbbf24;padding:3px 10px;border-radius:6px">📧 Email froid</span>
+      <span onclick="setBrief('Adapter pour Facebook Ads, accroche ultra-directe, pas de jargon')" style="cursor:pointer;font-size:.72rem;background:#1a1a3a;color:#c084fc;padding:3px 10px;border-radius:6px">📱 FB Ads</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-generate" id="btn-generate-clone" onclick="generateClone()">⚡ Générer la copie</button>
+      <button class="btn-cancel" onclick="closeCloneModal()">Annuler</button>
+    </div>
+    <div id="clone-result" style="display:none;margin-top:16px"></div>
+  </div>
+</div>
+
+<script>
+let cloneOfferId = null;
+
+function openCloneModal(id) {
+  cloneOfferId = id;
+  document.getElementById('clone-brief').value = '';
+  document.getElementById('clone-modal').style.display = 'flex';
+}
+function closeCloneModal() {
+  document.getElementById('clone-modal').style.display = 'none';
+}
+function setBrief(text) {
+  document.getElementById('clone-brief').value = text;
+}
+
+async function generateClone() {
+  const brief = document.getElementById('clone-brief').value.trim();
+  const genBtn = document.getElementById('btn-generate-clone');
+  genBtn.disabled = true;
+  genBtn.textContent = '⟳ Génération en cours...';
+
+  // Crée le tab immédiatement avec spinner + ferme la modale
+  const tabId = 'copy-' + Date.now();
+  const briefLabel = brief ? brief.substring(0, 28) + (brief.length > 28 ? '…' : '') : 'Copie';
+  const spinner = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;gap:16px;color:#8892a4">'
+    + '<div style="font-size:2rem;animation:spin 1s linear infinite">⟳</div>'
+    + '<div style="font-size:.9rem">Claude rédige votre copie adaptée...</div>'
+    + (brief ? '<div style="font-size:.75rem;color:#4a5568;background:#1a1d2e;padding:6px 14px;border-radius:6px">Brief : ' + brief + '</div>' : '')
+    + '</div>';
+  addTab(tabId, '✍️ ' + briefLabel, spinner);
+  closeCloneModal();
+
+  try {
+    const r = await fetch(BASE + 'api/offers/' + cloneOfferId + '/clone', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ brief })
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    const cloneHtml = '<div style="padding:24px">' + buildCloneHtml(data.result, brief) + '</div>';
+    // Renomme le tab avec le headline
+    if (_tabs[tabId] && data.result?.headline) {
+      _tabs[tabId].label = '✍️ ' + data.result.headline.substring(0, 32) + (data.result.headline.length > 32 ? '…' : '');
+      _renderTabBar();
+    }
+    updateTabContent(tabId, cloneHtml);
+  } catch(e) {
+    updateTabContent(tabId, '<div style="padding:40px;color:#f87171;text-align:center">❌ ' + e.message + '</div>');
+  } finally {
+    genBtn.disabled = false;
+    genBtn.textContent = '⚡ Générer la copie';
+  }
+}
+
+function cpBlock(text) {
+  navigator.clipboard.writeText(text).catch(()=>{});
+}
+
+function buildCloneHtml(r, brief) {
+  const blocks = [
+    { title: '🎯 Headline principal', content: r.headline, cls: 'clone-headline', copy: r.headline },
+    { title: '📝 Sous-titre', content: r.subheadline, copy: r.subheadline },
+    { title: '✅ Bullets (5 bénéfices)', content: (r.bullets||[]).join('\n'), copy: (r.bullets||[]).join('\n') },
+    { title: '🎬 Hook vidéo 30-45s', content: r.hook_video, copy: r.hook_video },
+    { title: '🔘 CTA principal', content: r.cta_principal, copy: r.cta_principal },
+    { title: '📧 Email de lancement — Objet: ' + (r.email_lancement?.objet||''), content: r.email_lancement?.corps||'', copy: 'OBJET: ' + (r.email_lancement?.objet||'') + '\n\n' + (r.email_lancement?.corps||'') },
+    { title: '📱 Annonce Facebook', content: (r.annonce_fb?.accroche||'') + '\n\n' + (r.annonce_fb?.texte||'') + '\n\n→ ' + (r.annonce_fb?.cta||''), copy: (r.annonce_fb?.accroche||'') + '\n\n' + (r.annonce_fb?.texte||'') + '\n\n→ ' + (r.annonce_fb?.cta||'') },
+    { title: '💡 Variantes headline', content: (r.variations_headline||[]).map((h,i)=>(i+1)+'. '+h).join('\n'), copy: (r.variations_headline||[]).join('\n') },
+    { title: '📋 Notes d\'adaptation', content: r.notes_adaptation, copy: r.notes_adaptation }
+  ];
+
+  const copyAll = blocks.map(b => '=== ' + b.title.toUpperCase() + ' ===\n' + b.content).join('\n\n');
+  let html = '<div style="padding:24px;display:flex;flex-direction:column;gap:0">';
+  if (brief) html += '<div style="background:#1a2a3a;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:.78rem;color:#93c5fd"><strong>Brief :</strong> ' + brief + '</div>';
+  html += '<button onclick="cpBlock(' + JSON.stringify(copyAll) + ')" style="width:100%;background:#1a3a2a;color:#4ade80;border:none;border-radius:8px;padding:10px;font-size:.82rem;font-weight:700;cursor:pointer;margin-bottom:16px">📋 Tout copier</button>';
+  for (const b of blocks) {
+    if (!b.content) continue;
+    html += '<div class="clone-block"><div class="clone-block-title">' + b.title + '</div>';
+    html += '<div class="clone-text ' + (b.cls||'') + '">' + b.content.replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div>';
+    html += '<button class="btn-copy-block" onclick="cpBlock(' + JSON.stringify(b.copy) + ')">📋 Copier</button></div>';
+  }
+  html += '</div>';
+  return html;
+}
+</script>
+</body>
+</html>
